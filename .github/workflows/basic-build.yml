@@ -1,0 +1,55 @@
+﻿# Nombre del workflow, asÃ­ aparecerÃ¡ en la pestaÃ±a Actions
+name: Basic Build Validation
+
+# Eventos que activan el workflow
+on:
+  push:                   # Cuando se haga git push
+    branches: [main, develop]   # Solo si se hace push a las ramas main o develop
+  pull_request:           # Cuando se cree o actualice un Pull Request
+    branches: [main]      # Solo PRs dirigidos a la rama main
+
+jobs:
+  # Definimos un job llamado "build-validation"
+  build-validation:
+    # Tipo de mÃ¡quina virtual donde se ejecutarÃ¡ el job
+    runs-on: ubuntu-latest   # Ãšltima versiÃ³n estable de Ubuntu en GitHub Actions
+
+    strategy:
+      matrix:
+        # Matriz de versiones de Node.js: el mismo job se ejecuta
+        # una vez con Node 20.x y otra con Node 21.x
+        node-version: [20.x, 21.x]
+
+    steps:
+      # Paso 1: Descargar el cÃ³digo del repositorio en la mÃ¡quina de GitHub
+      - name: Checkout repository
+        uses: actions/checkout@v4   # AcciÃ³n oficial para hacer checkout del repo
+
+      # Paso 2: Instalar Node.js en la versiÃ³n indicada por la matriz
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4 # AcciÃ³n oficial para configurar Node
+        with:
+          node-version: ${{ matrix.node-version }}  # VersiÃ³n actual de la matriz
+          cache: 'npm'                              # Activa cache de dependencias npm
+
+      # Paso 3: Instalar dependencias en modo CI
+      - name: Install dependencies
+        run: npm ci            # Usa package-lock.json para una instalaciÃ³n limpia y reproducible
+        env:
+          CI: true             # Indica que estamos en entorno de integraciÃ³n continua
+
+      # Paso 4: Construir la aplicaciÃ³n (build de producciÃ³n)
+      - name: Build application
+        run: npm run build     # Ejecuta el script "build" de package.json (vite build)
+
+      # Paso 5: Verificar que el build haya generado la carpeta dist
+      - name: Verify build output
+        run: |
+          # Si NO existe la carpeta dist, mostramos un error y salimos con cÃ³digo 1
+          if [ ! -d "dist" ]; then
+            echo "Build directory 'dist' not found!"
+            exit 1
+          fi
+          # Si sÃ­ existe, listamos el contenido de dist para ver los artefactos del build
+          echo "Build artifacts:"
+          ls -la dist/
